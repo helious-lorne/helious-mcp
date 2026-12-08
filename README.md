@@ -1,8 +1,10 @@
 # Helious MCP server
 
+[简体中文](README.zh-CN.md)
+
 **US macro data, Treasury yields and Treasury auctions for AI assistants.**
 
-Helious runs a remote [Model Context Protocol](https://modelcontextprotocol.io) server. Point Claude, ChatGPT, Cursor or any MCP client at one address and your assistant can read US market data directly: Treasury yields and the curve regime, every economic release scored the moment it prints, Treasury auction results with the tail, the economic calendar, Fed rate odds and a scored news feed.
+Helious runs a remote [Model Context Protocol](https://modelcontextprotocol.io) server. Point Claude, ChatGPT, Grok, Cursor or any MCP client at one address and your assistant can read US market data directly: Treasury yields and the curve regime, economic releases scored against their forecast, Treasury auction results with the tail on notes and bonds, the economic calendar, Fed rate odds and the Helious news wire.
 
 ```
 https://api.helious.io/mcp
@@ -23,7 +25,7 @@ This repository holds the documentation, client configs and example prompts. The
 
 - [Connect](#connect)
 - [What to ask](#what-to-ask)
-- [The 27 tools](#the-26-tools)
+- [The 27 tools](#the-27-tools)
 - [Authentication](#authentication)
 - [Call it by hand](#call-it-by-hand)
 - [Plans and credits](#plans-and-credits)
@@ -153,9 +155,19 @@ Set the transport to Streamable HTTP ([example](examples/cline-mcp.json)). Leave
 }
 ```
 
-### Grok and Perplexity
+### Add to Grok
 
-Both take the address in their connector settings. Choose a custom remote connector, paste `https://api.helious.io/mcp`, transport Streamable HTTP, authentication none.
+Grok takes a remote MCP server by its address. Nothing to install.
+
+1. Open [grok.com/connectors](https://grok.com/connectors).
+2. Choose **New Connector**, then **Custom**.
+3. Paste `https://api.helious.io/mcp`.
+
+Grok sets which of its plans can add a custom connector, and that can change, so check your own account. On Grok Business and Enterprise, a team admin sets the connector up first. These steps follow [Grok's connector documentation](https://docs.grok.com/grok/connectors).
+
+### Perplexity
+
+**Account settings > Connectors > Custom connector > Remote**. Paste `https://api.helious.io/mcp`, transport **Streamable HTTP**, authentication **None**. Perplexity sets which of its plans can add a connector.
 
 Step-by-step instructions for every client: [helious.io/ai](https://helious.io/ai/).
 
@@ -177,9 +189,9 @@ Once connected, ask in plain words. More in [examples/prompts.md](examples/promp
 | `get_market_context` | Why the market is moving: the cross-asset board and the releases behind it, in one call |
 | `get_rates_and_curve` | Treasury yields, the 2s10s and other spreads, and the curve regime with the time it flipped |
 | `get_treasury_curve` | The whole Treasury curve in one call, 3-month bill to 30-year bond, with daily closes |
-| `get_curve_history` | Past curve regime changes: every flip with its time |
+| `get_curve_history` | Past curve regime changes: each flip that held five minutes, plus the newest, with its time and what it flipped from |
 | `get_yield_closes` | Official 17:00 New York Treasury yield closes per session |
-| `get_auctions` | Treasury auction results: the high yield, the tail against the when-issued yield, bid-to-cover against the tenor's twelve-auction average, who bought, and a strong, in line or weak verdict |
+| `get_auctions` | Treasury auction results: the high yield, the tail against the when-issued yield on notes and bonds, bid-to-cover against the tenor's twelve-auction average, who bought, and a strong, in line or weak verdict |
 | `get_treasury_issuance` | Monthly Treasury borrowing, gross and net, by bills, notes and bonds, the cash balance and the refunding schedule |
 | `get_economic_calendar` | Releases with forecast, previous and actual, the surprise in standard deviations, Fed speakers and auction times |
 | `list_series` | Every US economic series Helious tracks, with its slug. Draws no credit |
@@ -189,7 +201,7 @@ Once connected, ask in plain words. More in [examples/prompts.md](examples/promp
 | `get_rate_odds` | Odds of a Fed cut or hike at each remaining FOMC meeting, priced from fed funds futures |
 | `get_rate_path` | The market-implied rate path up to four years out: SOFR and fed funds futures strips |
 | `get_fed_roster` | Who is on the FOMC, who votes this year, their lean and their upcoming speeches |
-| `get_document_digests` | Digests of full FOMC minutes and Fed and ECB speeches |
+| `get_document_digests` | Digests of full documents: FOMC minutes, Fed and ECB speeches, and sell-side research notes |
 | `get_squawk_sessions` | Live events Helious transcribed in the last week, such as Fed press conferences |
 | `get_feed` | The Helious feed, newest first: scored releases, auction results, board updates and the news wire |
 | `get_fx_board` | FX momentum: seven major currencies scored against the basket |
@@ -208,9 +220,9 @@ The live list is always available from the server itself with a `tools/list` req
 
 Authentication is optional.
 
-- **No credential.** Every tool answers in its real shape with 1 day of history and news an hour behind. Market prices answer with a note instead of numbers.
+- **No credential.** Every tool answers in its real shape with 1 day of history and news an hour behind. Market prices answer with a note instead of numbers. This is a free sample: 50 answers a month shared by everyone on your network, and 5 answers in each conversation. After that the server asks for a sign-in, and a free account continues from there.
 - **API key.** Create a free account at [helious.io](https://helious.io), open **My account > API keys** and press **Create key**. Send it as a header: `Authorization: Bearer hel_...`
-- **OAuth 2.1.** PKCE with dynamic client registration. Your client enrols itself and you sign in through the browser.
+- **OAuth 2.1.** PKCE with dynamic client registration. Your client enrols itself and you sign in through the browser. To be asked to sign in from the start, use `https://api.helious.io/mcp/account`.
 
 A person creates the account and the key, never the agent. Agents can read the short setup guide at [helious.io/auth.md](https://helious.io/auth.md).
 
@@ -247,24 +259,30 @@ curl -s -X POST https://api.helious.io/mcp \
   -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_auctions","arguments":{"tenor":"10-year-note"}}}'
 ```
 
+How far back this reads follows your plan. With no key the window is 1 day, so on most days the answer is a note saying how far back the other plans reach.
+
 ## Plans and credits
 
-Every plan uses the same address and gets the same answer shapes, so a setup built on the free tier keeps working when you upgrade. A data tool call is 1 credit. `get_access_info` and `list_series` are free.
+Every plan uses the same address and gets the same answer shapes, so a setup built on the free tier keeps working when you upgrade. A data tool call is 1 credit. `get_access_info`, `list_series` and `get_build_plan` draw no credit.
 
 | Plan | Price | News and prices | History | Credits a month |
 |---|---|---|---|---|
-| Sample, no key | $0 | News 1 hour behind. No market prices | 1 day | 50, shared by your network address |
-| Free account | $0 | News and every price board 1 hour behind. A call with `fresh: true` answers live for 5 credits | 7 days | 100 |
+| Sample, no key | $0 | News 1 hour behind. No market prices | 1 day | 50, shared by everyone on your network; 5 in each conversation |
+| Free account | $0 | News and every price board 1 hour behind. A call with `fresh: true` answers live for 5 credits | None | 100 |
 | Starter | $14.99/mo | Live news. Price boards 60 minutes behind, live for 5 credits a call | 12 months | 1,500 |
 | Pro | $39.99/mo | Everything live, plus the live WebSocket stream on 2 connections a key | 24 months | 3,000 |
-| Ultimate | $99/mo | Everything live, the live WebSocket stream on 5 connections a key, and commercial use | 10 years | No cap |
+| Ultimate | $99/mo | Everything live, the live WebSocket stream on 5 connections a key, and commercial use inside your own organisation | 10 years | No cap (fair use, 300 calls a minute) |
+
+Paid yearly, Starter is $135, Pro is $360 at list price and Ultimate is $891. A new account can take a 7-day free trial of Pro. The trial needs a card, and the first month is charged on the day the trial ends unless you cancel first.
+
+No plan includes redistribution. Showing the data to your own users or customers needs Ultimate and a separate agreement with Helious in writing.
 
 Current prices and limits: [helious.io/pricing](https://helious.io/pricing). If this table and that page disagree, the page is right.
 
 ## Why this server
 
-- **Auction tails.** The tail is the high yield against the when-issued yield at the close. TreasuryDirect publishes the high yield but not the when-issued yield. Helious measures both at the close and returns the tail with every result.
-- **Scored releases.** Each economic release arrives with its surprise in standard deviations, so an agent can say whether a number matters without doing the arithmetic.
+- **Auction tails.** The tail is the high yield against the when-issued yield at the close. An official auction record does not include the when-issued yield, so it cannot give the tail. Helious returns the tail on notes and bonds. When it has none for an auction, the field is null.
+- **Scored releases.** A US release with a forecast arrives with its surprise in standard deviations where Helious holds the volatility of that series, so an agent can say whether a number matters without doing the arithmetic.
 - **The curve regime, named.** Bull or bear, steepener or flattener, with the time it flipped.
 - **Sentences first.** Every tool answers with a finished sentence, then the source page, then the full data.
 
