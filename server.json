@@ -3,8 +3,13 @@
   "name": "io.helious/market-intelligence",
   "title": "Helious market intelligence",
   "description": "US Treasury auction tails, the live curve regime, scored macro releases, and why rates moved.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "websiteUrl": "https://helious.io/ai/",
+  "repository": {
+    "url": "https://github.com/helious-lorne/helious-mcp",
+    "source": "github",
+    "id": "1451813763"
+  },
   "remotes": [
     {
       "type": "streamable-http",
