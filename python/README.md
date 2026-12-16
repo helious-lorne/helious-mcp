@@ -38,6 +38,8 @@ Claude Code:
 claude mcp add helious -e HELIOUS_API_KEY=YOUR_KEY -- uvx helious-mcp
 ```
 
+The bridge makes one HTTP request per call. A failure upstream (a 5xx during a deploy, a revoked key, a dropped connection) becomes an error answer to that one call and the next call goes through again. Replace `YOUR_KEY` or drop the `env` line; a literal `YOUR_KEY` makes the server refuse the key at startup.
+
 ## From Python
 
 The package is a command, not a client library. To call the tools from your own code, use the MCP client in the `mcp` package against `https://api.helious.io/mcp`, or the REST API documented at [helious.io/developers](https://helious.io/developers/).
