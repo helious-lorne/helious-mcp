@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/heliousio/helious-mcp/discussions
+    about: Ask how to use a tool, or suggest one
+  - name: Security problems
+    url: https://github.com/heliousio/helious-mcp/blob/main/SECURITY.md
+    about: Please report these by email, not in a public issue
+  - name: Account and billing
+    url: https://helious.io/contact
+    about: Anything about your plan, key or invoice
