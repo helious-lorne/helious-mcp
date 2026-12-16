@@ -26,6 +26,7 @@ This repository holds the documentation, client configs and example prompts. The
 ## Contents
 
 - [Connect](#connect)
+- [As a local command](#as-a-local-command)
 - [What to ask](#what-to-ask)
 - [The 27 tools](#the-27-tools)
 - [Authentication](#authentication)
@@ -172,6 +173,24 @@ Grok sets which of its plans can add a custom connector, and that can change, so
 **Account settings > Connectors > Custom connector > Remote**. Paste `https://api.helious.io/mcp`, transport **Streamable HTTP**, authentication **None**. Perplexity sets which of its plans can add a connector.
 
 Step-by-step instructions for every client: [helious.io/ai](https://helious.io/ai/).
+
+### As a local command
+
+For a client that starts servers as a process, or for a script, a notebook or a CI job, the same server is packaged as a stdio bridge in [`node/`](node/) (`@helious/mcp` on npm) and [`python/`](python/) (`helious-mcp` on PyPI). Each forwards every call to the hosted server; the tools are identical.
+
+```json
+{
+  "mcpServers": {
+    "helious": {
+      "command": "npx",
+      "args": ["-y", "@helious/mcp"],
+      "env": { "HELIOUS_API_KEY": "YOUR_KEY" }
+    }
+  }
+}
+```
+
+With Python instead: `"command": "uvx", "args": ["helious-mcp"]`. Leave out `env` to start without a key. Each package folder has its own README and a smoke test.
 
 ## What to ask
 

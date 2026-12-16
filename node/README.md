@@ -1,0 +1,61 @@
+# @helious/mcp
+
+**The Helious MCP server as a local command.** US Treasury auction results with the tail, economic releases scored against forecast, the yield curve and its regime, the economic calendar, Fed rate odds and the Helious news wire, for any MCP client that starts servers as a process.
+
+```
+npx -y @helious/mcp
+```
+
+This package is a bridge. It speaks MCP on stdin and stdout and forwards every call to the hosted server at `https://api.helious.io/mcp`. There is no data in the package; the hosted server is the product, and the tools are the same ones you get by pointing a client at the URL directly.
+
+Use the URL when your client supports remote servers (Claude, ChatGPT, Cursor, VS Code and most others do). Use this package when it does not, or when you want the server inside a script, a CI job or an agent framework that spawns a process.
+
+## Configure
+
+Claude Desktop (`claude_desktop_config.json`), Cursor, Windsurf, Cline and most clients take the same shape:
+
+```json
+{
+  "mcpServers": {
+    "helious": {
+      "command": "npx",
+      "args": ["-y", "@helious/mcp"],
+      "env": { "HELIOUS_API_KEY": "YOUR_KEY" }
+    }
+  }
+}
+```
+
+Leave out `env` to start without a key. The keyless allowance is enough to see what the tools return; a key from [helious.io/pricing](https://helious.io/pricing) lifts the limits and serves live data on paid plans.
+
+Claude Code:
+
+```
+claude mcp add helious -e HELIOUS_API_KEY=YOUR_KEY -- npx -y @helious/mcp
+```
+
+## Environment
+
+| Variable | Meaning |
+|---|---|
+| `HELIOUS_API_KEY` | Optional. Your Helious key. Sent as a bearer token. |
+| `HELIOUS_MCP_URL` | Optional. Another endpoint, for testing. Defaults to `https://api.helious.io/mcp`. |
+
+## Test
+
+```
+npm test
+```
+
+The smoke test starts the bridge, lists the tools and calls `get_auctions`. It needs network access to api.helious.io.
+
+## Links
+
+- Tool reference: [helious.io/developers/mcp-server](https://helious.io/developers/mcp-server/)
+- Client configs for the remote URL: [github.com/heliousio/helious-mcp](https://github.com/heliousio/helious-mcp)
+- Skills on reading the data: [github.com/heliousio/skills](https://github.com/heliousio/skills)
+- MCP Registry name: `io.helious/market-intelligence`
+
+## Licence
+
+MIT for this package. Data served by Helious is covered by the [Helious terms](https://helious.io/terms.html). Helious is operated by TradeIQ Ltd, Glasgow, UK.
