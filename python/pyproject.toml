@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "helious-mcp"
+version = "0.1.0"
+description = "Helious MCP server over stdio: US Treasury auction results with the tail, scored economic releases, the yield curve regime, the economic calendar and Fed odds. A bridge to the hosted server at api.helious.io/mcp."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Helious", email = "support@helious.news" }]
+keywords = [
+  "mcp",
+  "model-context-protocol",
+  "mcp-server",
+  "finance",
+  "treasury",
+  "treasury-auctions",
+  "yield-curve",
+  "economic-calendar",
+  "macro",
+  "market-data",
+  "helious",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Financial and Insurance Industry",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Office/Business :: Financial",
+  "Topic :: Office/Business :: Financial :: Investment",
+]
+dependencies = ["mcp>=1.10,<2"]
+
+[project.urls]
+Homepage = "https://helious.io/developers/mcp-server/"
+Documentation = "https://helious.io/developers/mcp-server/"
+Repository = "https://github.com/heliousio/helious-mcp"
+Issues = "https://github.com/heliousio/helious-mcp/issues"
+
+[project.scripts]
+helious-mcp = "helious_mcp:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["helious_mcp"]
