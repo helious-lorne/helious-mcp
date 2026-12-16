@@ -9,6 +9,7 @@ on:
 
 jobs:
   publish:
+    if: startsWith(github.event.release.tag_name, 'node-v')
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -17,9 +18,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: npm install -g npm@latest
+      - run: npm install -g npm@11
+      - name: The tag must match package.json
+        run: test "node-v$(node -p "require('./node/package.json').version")" = "${{ github.event.release.tag_name }}"
       - run: npm ci
         working-directory: node
       - run: npm publish --access public --provenance

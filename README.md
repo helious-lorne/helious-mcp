@@ -12,7 +12,7 @@ Helious runs a remote [Model Context Protocol](https://modelcontextprotocol.io) 
 https://api.helious.io/mcp
 ```
 
-- 27 tools at one address
+- 28 tools at one address
 - Remote server over streamable HTTP, nothing to install or update
 - No key needed to start
 - Every answer opens with a plain sentence, names Helious and links to the page the number came from
@@ -28,7 +28,7 @@ This repository holds the documentation, client configs and example prompts. The
 - [Connect](#connect)
 - [As a local command](#as-a-local-command)
 - [What to ask](#what-to-ask)
-- [The 27 tools](#the-27-tools)
+- [The 28 tools](#the-28-tools)
 - [Authentication](#authentication)
 - [Call it by hand](#call-it-by-hand)
 - [Plans and credits](#plans-and-credits)
@@ -190,7 +190,7 @@ For a client that starts servers as a process, or for a script, a notebook or a 
 }
 ```
 
-With Python instead: `"command": "uvx", "args": ["helious-mcp"]`. Leave out `env` to start without a key. Each package folder has its own README and a smoke test.
+With Python instead: `"command": "uvx", "args": ["helious-mcp"]`. On Windows, clients that start the command without a shell need `"command": "cmd", "args": ["/c", "npx", "-y", "helious-mcp"]` for the Node bridge; `uvx` is a real program and needs no wrapper. Leave out `env` to start without a key. Each package folder has its own README and a smoke test.
 
 ## What to ask
 
@@ -203,7 +203,7 @@ Once connected, ask in plain words. More in [examples/prompts.md](examples/promp
 - What are the odds of a Fed cut at the next meeting?
 - Why are yields moving today?
 
-## The 27 tools
+## The 28 tools
 
 | Tool | What it answers |
 |---|---|
@@ -227,6 +227,7 @@ Once connected, ask in plain words. More in [examples/prompts.md](examples/promp
 | `get_feed` | The Helious feed, newest first: scored releases, auction results, board updates and the news wire |
 | `get_fx_board` | FX momentum: seven major currencies scored against the basket |
 | `get_vol_board` | VIX and the other volatility gauges with their one-year percentile |
+| `get_implied_move` | The one-day move the volatility indices price right now: MOVE in basis points on each Treasury yield, VIX on SPY and VXN on QQQ |
 | `get_correlations` | Cross-asset correlation matrix (stocks, bonds, dollar, gold, oil) over 30 to 120 day windows |
 | `get_nasdaq100` | The NASDAQ-100 ranked best to worst on the session |
 | `get_market_imbalance` | Net dollars to buy or sell into the NYSE opening and closing auctions, for the whole NYSE market and the S&P 500 names on the feed, with the ten largest names each way. Pass a symbol for one NYSE-listed name |

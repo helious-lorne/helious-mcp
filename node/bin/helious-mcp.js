@@ -21,6 +21,8 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 const { version } = createRequire(import.meta.url)("../package.json");
 const url = process.env.HELIOUS_MCP_URL || "https://api.helious.io/mcp";
 const key = process.env.HELIOUS_API_KEY;
+// Ask-style tools answer after a model finishes, so the upstream wait is generous.
+const UPSTREAM_TIMEOUT_MS = 120_000;
 
 const headers = { "User-Agent": `helious-mcp/${version} (node ${process.version})` };
 if (key) headers.Authorization = `Bearer ${key}`;
@@ -35,7 +37,7 @@ const upstream = new Client({ name: "helious-mcp-stdio", version }, { capabiliti
 try {
   await upstream.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
 } catch (err) {
-  log(`cannot reach ${url}: ${err?.message || err}`);
+  log(`cannot start against ${url}: ${err?.message || err}`);
   process.exit(1);
 }
 
@@ -45,19 +47,18 @@ const server = new Server(
   { capabilities: { tools: {} }, instructions: upstream.getInstructions() },
 );
 
-server.setRequestHandler(ListToolsRequestSchema, async (request) => upstream.listTools(request.params));
-server.setRequestHandler(CallToolRequestSchema, async (request) => upstream.callTool(request.params));
+// Each request is forwarded with the client's own cancellation signal and a
+// long timeout. An upstream HTTP failure rejects this one request; the
+// upstream client stays connected for the next.
+server.setRequestHandler(ListToolsRequestSchema, async (request, extra) =>
+  upstream.listTools(request.params, { signal: extra.signal, timeout: UPSTREAM_TIMEOUT_MS }),
+);
+server.setRequestHandler(CallToolRequestSchema, async (request, extra) =>
+  upstream.callTool(request.params, undefined, { signal: extra.signal, timeout: UPSTREAM_TIMEOUT_MS }),
+);
 
-upstream.onclose = () => {
-  log("the connection to Helious closed; exiting so the client can restart this process");
-  process.exit(1);
-};
 upstream.onerror = (err) => log(`upstream error: ${err?.message || err}`);
 
 await server.connect(new StdioServerTransport());
-// Set after connect: connect() installs the transport hooks, and this is the
-// one the SDK calls when the client closes stdin.
-server.onclose = async () => {
-  await upstream.close().catch(() => {});
-  process.exit(0);
-};
+// When the client closes stdin the transport stops reading and the process
+// exits on its own once nothing is left to do; no hook is needed.

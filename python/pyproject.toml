@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "helious-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "Helious MCP server over stdio: US Treasury auction results with the tail, scored economic releases, the yield curve regime, the economic calendar and Fed odds. A bridge to the hosted server at api.helious.io/mcp."
 readme = "README.md"
 license = "MIT"
@@ -28,7 +28,6 @@ classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
   "Intended Audience :: Financial and Insurance Industry",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
@@ -37,7 +36,7 @@ classifiers = [
   "Topic :: Office/Business :: Financial",
   "Topic :: Office/Business :: Financial :: Investment",
 ]
-dependencies = ["mcp>=1.10,<2"]
+dependencies = ["mcp>=1.30,<2", "httpx>=0.27", "anyio>=4"]
 
 [project.urls]
 Homepage = "https://helious.io/developers/mcp-server/"
