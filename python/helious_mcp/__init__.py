@@ -68,6 +68,14 @@ class Upstream:
     async def aclose(self) -> None:
         await self._client.aclose()
 
+    async def notify(self, method: str, params: dict[str, Any] | None = None) -> None:
+        """Send one notification; the server answers 202 and nothing is awaited."""
+        headers = {"mcp-session-id": self._session_id} if self._session_id else {}
+        try:
+            await self._client.post(self._url, json={"jsonrpc": "2.0", "method": method, "params": params or {}}, headers=headers)
+        except httpx.HTTPError as exc:
+            _log(f"notification {method} not delivered: {type(exc).__name__}")
+
     async def rpc(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         """Send one request and return its JSON-RPC envelope. Raises McpError on transport or HTTP failure."""
         self._next_id += 1
@@ -80,6 +88,8 @@ class Upstream:
         sid = resp.headers.get("mcp-session-id")
         if sid:
             self._session_id = sid
+        if resp.status_code == 404:
+            self._session_id = None
         if resp.status_code >= 400:
             detail = resp.text[:300].strip() or resp.reason_phrase
             raise McpError(types.ErrorData(code=types.INTERNAL_ERROR, message=f"Helious answered HTTP {resp.status_code}: {detail}"))
@@ -137,13 +147,15 @@ async def _serve() -> None:
         _log(f"cannot start: {exc.error.message}")
         sys.exit(1)
 
+    await upstream.notify("notifications/initialized")
     info = (init or {}).get("serverInfo") or {}
     name = info.get("name") or "helious"
     instructions = (init or {}).get("instructions")
     server: Server = Server(name, version=__version__, instructions=instructions)
 
     @server.list_tools()
-    async def _list_tools(request: types.ListToolsRequest | None = None) -> types.ListToolsResult:
+    async def _list_tools(request: types.ListToolsRequest) -> types.ListToolsResult:
+        # The SDK passes the request (or None on a tool-cache miss); the cursor goes upstream.
         params: dict[str, Any] = {}
         if request is not None and request.params is not None and request.params.cursor:
             params["cursor"] = request.params.cursor
@@ -184,8 +196,8 @@ def main() -> None:
         raise
     except BaseException as exc:  # noqa: BLE001 - the last line a user sees must name the cause
         leaf: BaseException = exc
-        while isinstance(leaf, BaseExceptionGroup) and leaf.exceptions:
-            leaf = leaf.exceptions[0]
+        while getattr(leaf, "exceptions", None):  # exception groups, on any Python version
+            leaf = leaf.exceptions[0]  # type: ignore[attr-defined]
         _log(f"stopped: {type(leaf).__name__}: {leaf}")
         sys.exit(1)
 

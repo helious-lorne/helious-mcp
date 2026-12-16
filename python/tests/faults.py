@@ -34,7 +34,10 @@ class Fake(BaseHTTPRequestHandler):
         if method == "initialize":
             return self.reply(rid, {"result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "fake", "version": "0"}, "instructions": "fake upstream"}})
         if method == "tools/list":
-            return self.reply(rid, {"result": {"tools": [{"name": "ok", "inputSchema": {"type": "object"}}]}})
+            cursor = (body.get("params") or {}).get("cursor")
+            if cursor == "page2":
+                return self.reply(rid, {"result": {"tools": [{"name": "second", "inputSchema": {"type": "object"}}]}})
+            return self.reply(rid, {"result": {"tools": [{"name": "ok", "inputSchema": {"type": "object"}}], "nextCursor": "page2"}})
         if method == "tools/call":
             name = body["params"]["name"]
             if name == "http500":
@@ -92,9 +95,12 @@ async def run(port: int) -> None:
                     if ok.isError or "ok ok" not in (ok.content[0].text if ok.content else ""):
                         fail(f"the call after {name} did not succeed: {ok!r}"[:200])
                 tools = await session.list_tools()
-                if [t.name for t in tools.tools] != ["ok"]:
-                    fail("tools/list did not pass through")
-                print("PASS  tools/list after the faults")
+                if [t.name for t in tools.tools] != ["ok"] or tools.nextCursor != "page2":
+                    fail(f"tools/list did not pass through: {tools!r}"[:200])
+                page2 = await session.list_tools(cursor=tools.nextCursor)
+                if [t.name for t in page2.tools] != ["second"]:
+                    fail("the cursor was not forwarded upstream")
+                print("PASS  tools/list after the faults, cursor forwarded")
     print("ALL FAULT CHECKS PASSED")
 
 

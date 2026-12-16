@@ -22,7 +22,9 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: npm install -g npm@11
       - name: The tag must match package.json
-        run: test "node-v$(node -p "require('./node/package.json').version")" = "${{ github.event.release.tag_name }}"
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test "node-v$(node -p "require('./node/package.json').version")" = "$TAG"
       - run: npm ci
         working-directory: node
       - run: npm publish --access public --provenance
