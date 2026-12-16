@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md)
 
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.helious%2Fmarket--intelligence-D9A441)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.helious/market-intelligence) [![Release](https://img.shields.io/github/v/release/heliousio/helious-mcp?label=release&color=D9A441)](https://github.com/heliousio/helious-mcp/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE) [![Discussions](https://img.shields.io/badge/discussions-ask-lightgrey)](https://github.com/heliousio/helious-mcp/discussions)
+
 **US macro data, Treasury yields and Treasury auctions for AI assistants.**
 
 Helious runs a remote [Model Context Protocol](https://modelcontextprotocol.io) server. Point Claude, ChatGPT, Grok, Cursor or any MCP client at one address and your assistant can read US market data directly: Treasury yields and the curve regime, economic releases scored against their forecast, Treasury auction results with the tail on notes and bonds, the economic calendar, Fed rate odds and the Helious news wire.
