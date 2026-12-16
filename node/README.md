@@ -1,9 +1,9 @@
-# @helious/mcp
+# helious-mcp
 
 **The Helious MCP server as a local command.** US Treasury auction results with the tail, economic releases scored against forecast, the yield curve and its regime, the economic calendar, Fed rate odds and the Helious news wire, for any MCP client that starts servers as a process.
 
 ```
-npx -y @helious/mcp
+npx -y helious-mcp
 ```
 
 This package is a bridge. It speaks MCP on stdin and stdout and forwards every call to the hosted server at `https://api.helious.io/mcp`. There is no data in the package; the hosted server is the product, and the tools are the same ones you get by pointing a client at the URL directly.
@@ -19,7 +19,7 @@ Claude Desktop (`claude_desktop_config.json`), Cursor, Windsurf, Cline and most 
   "mcpServers": {
     "helious": {
       "command": "npx",
-      "args": ["-y", "@helious/mcp"],
+      "args": ["-y", "helious-mcp"],
       "env": { "HELIOUS_API_KEY": "YOUR_KEY" }
     }
   }
@@ -31,7 +31,7 @@ Leave out `env` to start without a key. The keyless allowance is enough to see w
 Claude Code:
 
 ```
-claude mcp add helious -e HELIOUS_API_KEY=YOUR_KEY -- npx -y @helious/mcp
+claude mcp add helious -e HELIOUS_API_KEY=YOUR_KEY -- npx -y helious-mcp
 ```
 
 ## Environment
