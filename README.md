@@ -176,14 +176,14 @@ Step-by-step instructions for every client: [helious.io/ai](https://helious.io/a
 
 ### As a local command
 
-For a client that starts servers as a process, or for a script, a notebook or a CI job, the same server is packaged as a stdio bridge in [`node/`](node/) (`@helious/mcp` on npm) and [`python/`](python/) (`helious-mcp` on PyPI). Each forwards every call to the hosted server; the tools are identical.
+For a client that starts servers as a process, or for a script, a notebook or a CI job, the same server is packaged as a stdio bridge in [`node/`](node/) (`helious-mcp` on npm) and [`python/`](python/) (`helious-mcp` on PyPI). Each forwards every call to the hosted server; the tools are identical.
 
 ```json
 {
   "mcpServers": {
     "helious": {
       "command": "npx",
-      "args": ["-y", "@helious/mcp"],
+      "args": ["-y", "helious-mcp"],
       "env": { "HELIOUS_API_KEY": "YOUR_KEY" }
     }
   }
