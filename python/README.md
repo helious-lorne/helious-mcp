@@ -38,7 +38,7 @@ Claude Code:
 claude mcp add helious -e HELIOUS_API_KEY=YOUR_KEY -- uvx helious-mcp
 ```
 
-The bridge makes one HTTP request per call. A failure upstream (a 5xx during a deploy, a revoked key, a dropped connection) becomes an error answer to that one call and the next call goes through again. Replace `YOUR_KEY` or drop the `env` line; a literal `YOUR_KEY` makes the server refuse the key at startup.
+The bridge makes one HTTP request per call. A failure upstream (a 5xx during a deploy, a revoked key, a dropped connection) becomes an error answer to that one call and the next call goes through again. Replace `YOUR_KEY` or drop the `env` line. The bridge refuses to start with a literal `YOUR_KEY`, or any other value that is neither a Helious key (it starts `hel_`) nor a sign-in token, and says why on stderr; a revoked or mistyped `hel_` key is refused by the server at startup in the same way.
 
 ## From Python
 

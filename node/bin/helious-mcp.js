@@ -20,7 +20,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 
 const { version } = createRequire(import.meta.url)("../package.json");
 const url = process.env.HELIOUS_MCP_URL || "https://api.helious.io/mcp";
-const key = process.env.HELIOUS_API_KEY;
+const key = (process.env.HELIOUS_API_KEY || "").trim() || undefined;
 // Ask-style tools answer after a model finishes, so the upstream wait is generous.
 const UPSTREAM_TIMEOUT_MS = 120_000;
 
@@ -30,6 +30,21 @@ if (key) headers.Authorization = `Bearer ${key}`;
 function log(message) {
   // stdout is the protocol channel; everything human goes to stderr.
   process.stderr.write(`helious-mcp: ${message}\n`);
+}
+
+// A Helious key starts hel_ and a sign-in token is three dot-separated parts.
+// Anything else is a placeholder left in a config, like the README's YOUR_KEY.
+// The server ignores a bearer value it does not recognise and answers on the
+// keyless tier, so a forgotten placeholder used to look like a working setup
+// with a key (install test, 2026-12-16). Refuse it here, before any call.
+function placeholderKey(value) {
+  return Boolean(value) && !value.startsWith("hel_") && value.split(".").length !== 3;
+}
+
+if (placeholderKey(key)) {
+  log("HELIOUS_API_KEY is set but is not a Helious key (a key starts hel_, without the word Bearer). " +
+      "Put your key from https://helious.io in it, or remove it to start without one.");
+  process.exit(1);
 }
 
 const upstream = new Client({ name: "helious-mcp-stdio", version }, { capabilities: {} });

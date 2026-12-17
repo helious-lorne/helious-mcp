@@ -132,9 +132,22 @@ def _result_or_raise(envelope: dict[str, Any]) -> Any:
     return envelope.get("result")
 
 
+def placeholder_key(value: str | None) -> bool:
+    """True for a key that is neither a Helious key (hel_...) nor a sign-in
+    token (three dot-separated parts): a placeholder left in a config, like the
+    README's YOUR_KEY. The server ignores a bearer value it does not recognise
+    and answers on the keyless tier, so a forgotten placeholder used to look
+    like a working setup with a key (install test, 2026-12-16)."""
+    return bool(value) and not value.startswith("hel_") and len(value.split(".")) != 3
+
+
 async def _serve() -> None:
     url = os.environ.get("HELIOUS_MCP_URL") or DEFAULT_URL
-    key = os.environ.get("HELIOUS_API_KEY") or None
+    key = (os.environ.get("HELIOUS_API_KEY") or "").strip() or None
+    if placeholder_key(key):
+        _log("HELIOUS_API_KEY is set but is not a Helious key (a key starts hel_, without the word Bearer). "
+             "Put your key from https://helious.io in it, or remove it to start without one.")
+        sys.exit(1)
     upstream = Upstream(url, key)
     try:
         init = _result_or_raise(await upstream.rpc("initialize", {

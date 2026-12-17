@@ -34,7 +34,7 @@ Claude Code:
 claude mcp add helious -e HELIOUS_API_KEY=YOUR_KEY -- npx -y helious-mcp
 ```
 
-On Windows, `npx` is a `.cmd` file, so clients that start the command without a shell need it wrapped: `-- cmd /c npx -y helious-mcp`, or in JSON `"command": "cmd", "args": ["/c", "npx", "-y", "helious-mcp"]`. Replace `YOUR_KEY` or drop the `env` line; a literal `YOUR_KEY` makes the server refuse the key at startup.
+On Windows, `npx` is a `.cmd` file, so clients that start the command without a shell need it wrapped: `-- cmd /c npx -y helious-mcp`, or in JSON `"command": "cmd", "args": ["/c", "npx", "-y", "helious-mcp"]`. Replace `YOUR_KEY` or drop the `env` line. The bridge refuses to start with a literal `YOUR_KEY`, or any other value that is neither a Helious key (it starts `hel_`) nor a sign-in token, and says why on stderr; a revoked or mistyped `hel_` key is refused by the server at startup in the same way.
 
 ## Environment
 

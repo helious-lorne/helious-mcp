@@ -72,8 +72,28 @@ const bad = await request("tools/call", { name: "no_such_tool", arguments: {} })
 if (!bad.error && !bad.result?.isError) fail("an unknown tool did not produce an error");
 console.log("PASS  unknown tool is reported as an error");
 
-clearTimeout(timer);
 child.stdin.end();
 child.kill();
+
+// A placeholder key is refused at startup, before any call: the server would
+// ignore it and answer keyless, which looked like a working setup.
+for (const placeholder of ["YOUR_KEY", "hel_..."]) {
+  const env = { ...process.env, HELIOUS_API_KEY: placeholder };
+  const p = spawn(process.execPath, [bin], { stdio: ["pipe", "ignore", "pipe"], env });
+  let err = "";
+  p.stderr.on("data", (d) => { err += d.toString("utf8"); });
+  // "close", not "exit": close waits for stderr to drain.
+  const code = await new Promise((resolve) => p.on("close", resolve));
+  if (placeholder === "YOUR_KEY") {
+    if (code !== 1 || !/not a Helious key/.test(err)) fail(`HELIOUS_API_KEY=YOUR_KEY: exit ${code}, stderr ${err.slice(0, 200)}`);
+    console.log("PASS  a placeholder key is refused at startup");
+  } else {
+    // hel_-shaped, so it reaches the server, which refuses it as an unknown key.
+    if (code !== 1 || /not a Helious key/.test(err)) fail(`HELIOUS_API_KEY=hel_...: exit ${code}, stderr ${err.slice(0, 200)}`);
+    console.log("PASS  an unknown hel_ key is refused by the server at startup");
+  }
+}
+
+clearTimeout(timer);
 console.log("ALL SMOKE CHECKS PASSED");
 process.exit(0);

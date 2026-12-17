@@ -1,6 +1,6 @@
 {
   "name": "helious-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Helious MCP server over stdio: US Treasury auction results with the tail, scored economic releases, the yield curve regime, the economic calendar and Fed odds. A bridge to the hosted server at api.helious.io/mcp.",
   "mcpName": "io.helious/market-intelligence",
   "type": "module",
