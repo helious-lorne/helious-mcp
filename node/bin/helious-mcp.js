@@ -16,7 +16,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from "@modelcontextprotocol/sdk/types.js";
 
 const { version } = createRequire(import.meta.url)("../package.json");
 const url = process.env.HELIOUS_MCP_URL || "https://api.helious.io/mcp";
@@ -47,10 +47,27 @@ if (placeholderKey(key)) {
   process.exit(1);
 }
 
-const upstream = new Client({ name: "helious-mcp-stdio", version }, { capabilities: {} });
+const BRIDGE_NAME = "helious-mcp-stdio";
 
+// The name the bridge introduces itself with upstream. The server tags its
+// links with the client's name, cut to 32 characters, so the downstream
+// client (Claude Desktop, Cursor) goes first and the bridge after it.
+function forwardedName(downstream) {
+  const name = typeof downstream === "string" ? downstream.trim() : "";
+  return name ? `${name} (${BRIDGE_NAME})` : BRIDGE_NAME;
+}
+
+async function connectUpstream(name) {
+  const client = new Client({ name, version }, { capabilities: {} });
+  client.onerror = (err) => log(`upstream error: ${err?.message || err}`);
+  await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
+  return client;
+}
+
+// The startup connect is also how a bad key is refused before any call.
+let upstream;
 try {
-  await upstream.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
+  upstream = await connectUpstream(BRIDGE_NAME);
 } catch (err) {
   log(`cannot start against ${url}: ${err?.message || err}`);
   process.exit(1);
@@ -62,17 +79,73 @@ const server = new Server(
   { capabilities: { tools: {} }, instructions: upstream.getInstructions() },
 );
 
-// Each request is forwarded with the client's own cancellation signal and a
-// long timeout. An upstream HTTP failure rejects this one request; the
-// upstream client stays connected for the next.
-server.setRequestHandler(ListToolsRequestSchema, async (request, extra) =>
-  upstream.listTools(request.params, { signal: extra.signal, timeout: UPSTREAM_TIMEOUT_MS }),
-);
-server.setRequestHandler(CallToolRequestSchema, async (request, extra) =>
-  upstream.callTool(request.params, undefined, { signal: extra.signal, timeout: UPSTREAM_TIMEOUT_MS }),
-);
+// Once the downstream client has initialized, the bridge initializes upstream
+// again under the forwarded name, on a fresh client (the hosted server is
+// stateless). Every request waits for that swap, so none races it. If the
+// second connect fails, the startup client carries on under the bridge's own
+// name and the session keeps working.
+let swap = null;
+function ready() {
+  if (swap) return swap;
+  const downstream = server.getClientVersion();
+  if (!downstream) return Promise.resolve(upstream); // not initialized yet
+  const startup = upstream;
+  swap = connectUpstream(forwardedName(downstream.name)).then(
+    (client) => {
+      upstream = client;
+      startup.close().catch(() => {});
+      return client;
+    },
+    (err) => {
+      log(`kept the startup connection; the client name was not forwarded: ${err?.message || err}`);
+      return startup;
+    },
+  );
+  return swap;
+}
+server.oninitialized = () => { ready(); };
 
-upstream.onerror = (err) => log(`upstream error: ${err?.message || err}`);
+// The wording the Python bridge uses for the same failure, so both bridges
+// answer a failed call the same way.
+function errorText(err) {
+  if (err instanceof McpError) {
+    if (err.code === ErrorCode.RequestTimeout) {
+      return `Helious unreachable: RequestTimeout: ${err.message.replace(/^MCP error -?\d+: /, "")}`;
+    }
+    // The hosted server's own JSON-RPC error, without the SDK's "MCP error <code>: " prefix.
+    return err.message.replace(/^MCP error -?\d+: /, "");
+  }
+  if (Number.isInteger(err?.code) && err.code >= 400 && /^Streamable HTTP error: /.test(err.message || "")) {
+    const detail = err.message.replace(/^Streamable HTTP error: (Error POSTing to endpoint: )?/, "").slice(0, 300).trim();
+    return `Helious answered HTTP ${err.code}: ${detail}`;
+  }
+  if (err instanceof TypeError && err.cause) {
+    // fetch() failed before any answer: refused, reset, DNS, TLS.
+    const cause = err.cause;
+    const kind = cause.code || cause.name || "Error";
+    const why = cause.message || (cause.errors || []).map((e) => e.message).join("; ") || err.message;
+    return `Helious unreachable: ${kind}: ${why}`;
+  }
+  return `Helious unreachable: ${err?.name || "Error"}: ${err?.message || err}`;
+}
+
+// Each request is forwarded with the client's own cancellation signal and a
+// long timeout. An upstream failure becomes an error result for this one tool
+// call (as in the Python bridge); the bridge stays up for the next. A call the
+// client cancelled is rethrown, not turned into a result: the SDK sends no
+// answer for a cancelled request either way, and a rethrow keeps that plain.
+server.setRequestHandler(ListToolsRequestSchema, async (request, extra) =>
+  (await ready()).listTools(request.params, { signal: extra.signal, timeout: UPSTREAM_TIMEOUT_MS }),
+);
+server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+  const client = await ready();
+  try {
+    return await client.callTool(request.params, undefined, { signal: extra.signal, timeout: UPSTREAM_TIMEOUT_MS });
+  } catch (err) {
+    if (extra.signal.aborted) throw err;
+    return { isError: true, content: [{ type: "text", text: errorText(err) }] };
+  }
+});
 
 await server.connect(new StdioServerTransport());
 // When the client closes stdin the transport stops reading and the process

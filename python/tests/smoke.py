@@ -25,7 +25,9 @@ async def run() -> None:
                 init = await session.initialize()
                 if not init.instructions:
                     fail("initialize carried no instructions from Helious")
-                print(f"PASS  initialize: {init.serverInfo.name} {init.serverInfo.version}")
+                if not init.serverInfo.title:
+                    fail("serverInfo carries no title from Helious")
+                print(f"PASS  initialize: {init.serverInfo.name} {init.serverInfo.version} ({init.serverInfo.title})")
 
                 tools = (await session.list_tools()).tools
                 if len(tools) < 20:

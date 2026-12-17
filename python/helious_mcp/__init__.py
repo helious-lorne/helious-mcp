@@ -32,8 +32,10 @@ from mcp.server.lowlevel import NotificationOptions, Server
 from mcp.server.lowlevel.server import InitializationOptions
 from mcp.server.stdio import stdio_server
 from mcp.shared.exceptions import McpError
+from mcp.shared.message import SessionMessage
 
 DEFAULT_URL = "https://api.helious.io/mcp"
+BRIDGE_NAME = "helious-mcp-stdio"
 PROTOCOL_VERSION = "2025-06-18"
 TIMEOUT = httpx.Timeout(30.0, read=120.0)
 
@@ -67,6 +69,34 @@ class Upstream:
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+    async def initialize(self, client_name: str) -> Any:
+        """Initialize upstream as client_name and return the result. Raises McpError."""
+        result = _result_or_raise(await self.rpc("initialize", {
+            "protocolVersion": PROTOCOL_VERSION,
+            "capabilities": {},
+            "clientInfo": {"name": client_name, "version": __version__},
+        }))
+        await self.notify("notifications/initialized")
+        return result
+
+    async def reinitialize(self, client_name: str) -> None:
+        """Initialize again on a new session under client_name. On failure the
+        previous session is kept and the error is logged, not raised."""
+        previous = self._session_id
+        self._session_id = None
+        done = False
+        try:
+            await self.initialize(client_name)
+            done = True
+        except McpError as exc:
+            _log(f"kept the startup session; the client name was not forwarded: {exc.error.message}")
+        finally:
+            # Any way out short of success puts the startup session back,
+            # cancellation included (a client cancelling its first request
+            # mid-swap left every later call session-less: review 2026-12-17).
+            if not done:
+                self._session_id = previous
 
     async def notify(self, method: str, params: dict[str, Any] | None = None) -> None:
         """Send one notification; the server answers 202 and nothing is awaited."""
@@ -132,6 +162,27 @@ def _result_or_raise(envelope: dict[str, Any]) -> Any:
     return envelope.get("result")
 
 
+def forwarded_name(downstream: str | None) -> str:
+    """The name the bridge introduces itself with upstream. The server tags its
+    links with the client's name, cut to 32 characters, so the downstream client
+    (Claude Desktop, Cursor) goes first and the bridge after it."""
+    name = (downstream or "").strip() if isinstance(downstream, str) else ""
+    return f"{name} ({BRIDGE_NAME})" if name else BRIDGE_NAME
+
+
+async def _relay(source: Any, sink: Any, title: str | None) -> None:
+    """Copy the server's outgoing messages to stdout, adding the upstream title
+    to the initialize answer's serverInfo (the SDK has no field for it)."""
+    async with source, sink:
+        async for message in source:
+            if title and isinstance(message, SessionMessage):
+                root = message.message.root
+                result = getattr(root, "result", None)
+                if isinstance(result, dict) and "protocolVersion" in result and isinstance(result.get("serverInfo"), dict):
+                    result["serverInfo"].setdefault("title", title)
+            await sink.send(message)
+
+
 def placeholder_key(value: str | None) -> bool:
     """True for a key that is neither a Helious key (hel_...) nor a sign-in
     token (three dot-separated parts): a placeholder left in a config, like the
@@ -149,26 +200,47 @@ async def _serve() -> None:
              "Put your key from https://helious.io in it, or remove it to start without one.")
         sys.exit(1)
     upstream = Upstream(url, key)
+    # The startup initialize is also how a bad key is refused before any call.
     try:
-        init = _result_or_raise(await upstream.rpc("initialize", {
-            "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {},
-            "clientInfo": {"name": "helious-mcp-stdio", "version": __version__},
-        }))
+        init = await upstream.initialize(BRIDGE_NAME)
     except McpError as exc:
         await upstream.aclose()
         _log(f"cannot start: {exc.error.message}")
         sys.exit(1)
 
-    await upstream.notify("notifications/initialized")
     info = (init or {}).get("serverInfo") or {}
     name = info.get("name") or "helious"
+    title = info.get("title") or None
     instructions = (init or {}).get("instructions")
     server: Server = Server(name, version=__version__, instructions=instructions)
+
+    # After the downstream client has initialized, the first request it sends
+    # initializes upstream again under the forwarded name. Requests are handled
+    # concurrently, so each one waits on the lock until that is done.
+    forward_lock = anyio.Lock()
+    forwarded = False
+
+    async def _forward_client_name() -> None:
+        nonlocal forwarded
+        if forwarded:
+            return
+        async with forward_lock:
+            if forwarded:
+                return
+            # The flag is set only once the re-initialize is over (or failed):
+            # set first, a second request skipped the lock on the fast path
+            # above and went upstream with no session mid-swap (review
+            # 2026-12-17). Every request now waits here until it is done.
+            try:
+                params = server.request_context.session.client_params
+                await upstream.reinitialize(forwarded_name(params.clientInfo.name if params else None))
+            finally:
+                forwarded = True
 
     @server.list_tools()
     async def _list_tools(request: types.ListToolsRequest) -> types.ListToolsResult:
         # The SDK passes the request (or None on a tool-cache miss); the cursor goes upstream.
+        await _forward_client_name()
         params: dict[str, Any] = {}
         if request is not None and request.params is not None and request.params.cursor:
             params["cursor"] = request.params.cursor
@@ -177,6 +249,7 @@ async def _serve() -> None:
 
     @server.call_tool(validate_input=False)
     async def _call_tool(tool: str, arguments: dict | None) -> types.CallToolResult:
+        await _forward_client_name()
         try:
             result = _result_or_raise(await upstream.rpc("tools/call", {"name": tool, "arguments": arguments or {}}))
         except McpError as exc:
@@ -195,7 +268,11 @@ async def _serve() -> None:
     )
     try:
         async with stdio_server() as (stdin, stdout):
-            await server.run(stdin, stdout, options)
+            outgoing, relayed = anyio.create_memory_object_stream[SessionMessage](0)
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(_relay, relayed, stdout, title)
+                async with outgoing:
+                    await server.run(stdin, outgoing, options)
     finally:
         await upstream.aclose()
 
