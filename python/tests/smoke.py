@@ -49,6 +49,29 @@ async def run() -> None:
                     fail("an unknown tool did not produce an error")
                 print("PASS  unknown tool is reported as an error")
 
+    # A placeholder key is refused at startup, before any call: the server would
+    # ignore it and answer keyless, which looked like a working setup.
+    import os
+    import subprocess
+
+    for placeholder in ("YOUR_KEY", "hel_..."):
+        env = {**os.environ, "HELIOUS_API_KEY": placeholder}
+        try:
+            p = subprocess.run([sys.executable, "-m", "helious_mcp"], input=b"", env=env,
+                               capture_output=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            fail(f"HELIOUS_API_KEY={placeholder}: the bridge did not exit within 60 s")
+        err = p.stderr.decode("utf-8", "replace")
+        if placeholder == "YOUR_KEY":
+            if p.returncode != 1 or "not a Helious key" not in err:
+                fail(f"HELIOUS_API_KEY=YOUR_KEY: exit {p.returncode}, stderr {err[:200]}")
+            print("PASS  a placeholder key is refused at startup")
+        else:
+            # hel_-shaped, so it reaches the server, which refuses it as an unknown key.
+            if p.returncode != 1 or "not a Helious key" in err:
+                fail(f"HELIOUS_API_KEY=hel_...: exit {p.returncode}, stderr {err[:200]}")
+            print("PASS  an unknown hel_ key is refused by the server at startup")
+
     print("ALL SMOKE CHECKS PASSED")
 
 
