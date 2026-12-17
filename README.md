@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.helious%2Fmarket--intelligence-D9A441)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.helious/market-intelligence) [![Release](https://img.shields.io/github/v/release/heliousio/helious-mcp?label=release&color=D9A441)](https://github.com/heliousio/helious-mcp/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE) [![Discussions](https://img.shields.io/badge/discussions-ask-lightgrey)](https://github.com/heliousio/helious-mcp/discussions)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.helious%2Fmarket--intelligence-D9A441)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.helious/market-intelligence) [![Release](https://img.shields.io/github/v/release/heliousio/helious-mcp?label=release&color=D9A441&filter=v*)](https://github.com/heliousio/helious-mcp/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE) [![Discussions](https://img.shields.io/badge/discussions-ask-lightgrey)](https://github.com/heliousio/helious-mcp/discussions)
 
 **US macro data, Treasury yields and Treasury auctions for AI assistants.**
 
